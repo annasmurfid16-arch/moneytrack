@@ -39,6 +39,12 @@
     <article class="card"><div class="metric-label">Target aktif</div><div class="metric" id="savingsGoalsCount">0</div><div class="hint">Target yang sedang kamu kumpulkan</div></article>
     <article class="card"><div class="metric-label">Total target</div><div class="metric" id="savingsTargetTotal">Rp0</div><div class="hint">Nilai seluruh target tabungan</div></article>
   </section>
+
+<article class="card savings-calculator-card"><div class="title"><h2>Kalkulator tabungan</h2></div>
+  <div class="muted">Hitung berapa yang perlu kamu sisihkan agar target tercapai tepat waktu.</div>
+  <div class="field" style="margin-top:12px"><label>Pilih target</label><select id="calcGoalSelect"><option value="">Pilih target tabungan</option></select></div>
+  <div id="calcOutput"><div class="empty">Pilih target yang memiliki batas waktu untuk melihat perhitungannya.</div></div>
+</article>
   <section class="savings-grid">
     <div class="stack">
       <article class="card"><div class="title"><h2>Target tabungan</h2><span class="muted" id="goalCount">0 target</span></div><div id="goalsList"><div class="empty">Belum ada target. Buat target pertamamu!</div></div></article>
@@ -66,11 +72,7 @@
         <div class="privacy">Setoran dan penarikan dicatat terpisah dari pengeluaran agar tidak terhitung dua kali.</div>
       </article>
       
-<article class="card"><div class="title"><h2>Kalkulator tabungan</h2></div>
-  <div class="muted">Hitung berapa yang perlu kamu sisihkan agar target tercapai tepat waktu.</div>
-  <div class="field" style="margin-top:12px"><label>Pilih target</label><select id="calcGoalSelect"><option value="">Pilih target tabungan</option></select></div>
-  <div id="calcOutput"><div class="empty">Pilih target yang memiliki batas waktu untuk melihat perhitungannya.</div></div>
-</article>
+
 
     </div>
   </section>
