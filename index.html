@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="id"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#14213d"><title>RuangUang — Catatan Keuangan</title>
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="./manifest.webmanifest"><title>RuangUang — Catatan Keuangan</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#f4f6fb;--card:#fff;--ink:#18233c;--muted:#78839a;--line:#e7ebf3;--blue:#526be8;--green:#159b68;--red:#dc5b68;--navy:#14213d}
@@ -61,6 +62,16 @@
   <div class="calendar-legend"><span><i></i> Jadwal setoran</span><span><i class="done"></i> Sudah tercatat</span></div>
   <div class="upcoming-list"><strong style="font-size:13px">Jadwal terdekat</strong><div id="calendarUpcoming"></div></div>
 </article>
+  <article class="card" style="margin-top:14px"><div class="title"><h2>Pengingat menabung</h2><span class="muted">Laptop & HP</span></div>
+    <p class="muted">Aktifkan izin notifikasi, atur jam pengingat, lalu kirim notifikasi percobaan.</p>
+    <div class="calendar-controls">
+      <div class="field"><label>Jam pengingat</label><input type="time" id="reminderTime" value="08:00"></div>
+      <div class="field"><label>Pengingat otomatis</label><select id="reminderEnabled"><option value="off">Nonaktif</option><option value="on">Aktif</option></select></div>
+    </div>
+    <div class="toolbar"><button type="button" class="secondary" id="enableNotifications">Izinkan notifikasi</button><button type="button" class="primary" style="width:auto" id="testNotification">Kirim notifikasi tes</button><button type="button" class="secondary" id="saveReminder">Simpan pengingat</button></div>
+    <div class="status" id="notificationStatus" aria-live="polite">Notifikasi belum diuji.</div>
+    <div class="hint">Catatan: pengingat terjadwal versi awal ini berjalan saat Ruang Uang terbuka. Agar tetap terkirim ketika browser ditutup, tahap berikutnya perlu Push Notification server dan pemasangan web app di perangkat.</div>
+  </article>
   <section class="savings-grid">
     <div class="stack">
       <article class="card"><div class="title"><h2>Target tabungan</h2><span class="muted" id="goalCount">0 target</span></div><div id="goalsList"><div class="empty">Belum ada target. Buat target pertamamu!</div></div></article>
@@ -152,6 +163,19 @@ function fillSavingsFromCalendar(date,amount){$('savingsGoalSelect').value=$('ca
 
 $('goalsList').addEventListener('click',async e=>{const d=e.target.closest('[data-goal-deposit]'),w=e.target.closest('[data-goal-withdraw]'),del=e.target.closest('[data-goal-delete]');if(d||w){$('savingsGoalSelect').value=(d||w).dataset.goalDeposit||(d||w).dataset.goalWithdraw;$('savingsTxType').value=d?'deposit':'withdrawal';$('savingsTxAmount').focus();$('savingsTxForm').scrollIntoView({behavior:'smooth',block:'center'});return}if(del){const goal=goals.find(g=>g.id===del.dataset.goalDelete);if(!goal||!confirm('Hapus target "'+goal.name+'" beserta riwayat setoran dan penarikannya?'))return;const {error}=await db.from('savings_goals').delete().eq('id',goal.id).eq('user_id',session.user.id);if(error){$('savingsStatus').textContent='Gagal menghapus target: '+error.message;return}await loadSavings();$('savingsStatus').textContent='Target berhasil dihapus.'}});
 $('savingsTxDate').value=today;
+
+
+let notificationRegistration=null;
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(r=>{notificationRegistration=r}).catch(()=>{});}
+function notificationMessage(msg){$('notificationStatus').textContent=msg}
+async function requestNotificationPermission(){if(!('Notification' in window)){notificationMessage('Browser ini belum mendukung notifikasi.');return false}if(Notification.permission==='granted')return true;if(Notification.permission==='denied'){notificationMessage('Izin notifikasi diblokir. Ubah izin situs dari ikon pengaturan di address bar.');return false}const p=await Notification.requestPermission();notificationMessage(p==='granted'?'Izin notifikasi aktif.':'Izin notifikasi belum diberikan.');return p==='granted'}
+$('enableNotifications').addEventListener('click',async()=>{const ok=await requestNotificationPermission();if(ok)notificationMessage('Izin aktif. Sekarang tekan “Kirim notifikasi tes”.')});
+$('testNotification').addEventListener('click',async()=>{const ok=await requestNotificationPermission();if(!ok)return;const options={body:'Notifikasi Ruang Uang berhasil diterima di perangkat ini. Pengingat menabung siap diuji.',icon:'./icon-192.png',badge:'./icon-192.png',tag:'ruanguang-test',data:{url:'./'}};try{if(notificationRegistration)await notificationRegistration.showNotification('Tes notifikasi berhasil! 🔔',options);else new Notification('Tes notifikasi berhasil! 🔔',options);notificationMessage('Notifikasi tes sudah dikirim. Cek pusat notifikasi perangkat.')}catch(e){notificationMessage('Gagal menampilkan notifikasi: '+e.message)}});
+$('saveReminder').addEventListener('click',()=>{const enabled=$('reminderEnabled').value==='on',time=$('reminderTime').value||'08:00';localStorage.setItem('ruanguang_reminder_settings',JSON.stringify({enabled,time}));notificationMessage(enabled?'Pengingat disimpan untuk pukul '+time+'. Pengingat berjalan saat aplikasi terbuka.':'Pengingat otomatis dinonaktifkan.')});
+try{const saved=JSON.parse(localStorage.getItem('ruanguang_reminder_settings')||'{}');if(saved.time)$('reminderTime').value=saved.time;$('reminderEnabled').value=saved.enabled?'on':'off'}catch{}
+let lastReminderDay=localStorage.getItem('ruanguang_last_reminder_day')||'';
+async function checkScheduledReminder(){let settings;try{settings=JSON.parse(localStorage.getItem('ruanguang_reminder_settings')||'{}')}catch{return}if(!settings.enabled||!session||Notification.permission!=='granted')return;const nowLocal=new Date(),day=dateKey(nowLocal),hhmm=String(nowLocal.getHours()).padStart(2,'0')+':'+String(nowLocal.getMinutes()).padStart(2,'0');if(hhmm<settings.time||lastReminderDay===day)return;await loadSavings();const due=calendarSchedule(goals[0],$('calendarCadence').value).filter(x=>x.date===day);if(due.length){const goal=goals[0];if(notificationRegistration)await notificationRegistration.showNotification('Waktunya menabung! 💰',{body:'Setoran '+fmt(due[0].amount)+' untuk '+goal.name+'. Buka Ruang Uang untuk mencatatnya.',tag:'ruanguang-reminder-'+day,data:{url:'./'}});else new Notification('Waktunya menabung! 💰',{body:'Setoran '+fmt(due[0].amount)+' untuk '+goal.name+'.'});lastReminderDay=day;localStorage.setItem('ruanguang_last_reminder_day',day)}}
+setInterval(checkScheduledReminder,30000);
 
 window.addEventListener('focus',()=>{if(session){loadRows();if(!$('savingsPanel').hidden)loadSavings()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)loadRows()});setKind('expense');
 db.auth.getSession().then(({data,error})=>{if(error){showLogin(error.message);return}session=data.session;if(session)start();else showLogin()});db.auth.onAuthStateChange((_event,s)=>{session=s;if(s)start();else if(!$('authView').hidden)showLogin()});
